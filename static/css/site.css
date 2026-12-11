@@ -29,14 +29,23 @@ body {
   z-index: 5;
 }
 .site-header {
-  height: 90px;
+  min-height: 90px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6vw;
-  position: absolute;
+  gap: 12px 24px;
+  padding: 14px 6vw;
+  position: relative;
   width: 100%;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
   z-index: 4;
+}
+body > .site-header:first-of-type {
+  position: absolute;
+  background: transparent;
+  border-bottom: 0;
 }
 .brand {
   display: flex;
@@ -44,6 +53,7 @@ body {
   align-items: center;
   color: var(--ink);
   text-decoration: none;
+  flex-shrink: 0;
 }
 .brand-mark {
   display: grid;
@@ -66,6 +76,70 @@ body {
   text-transform: uppercase;
   letter-spacing: 2px;
   color: var(--muted);
+}
+.site-header > a:not(.brand) {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border: 1px solid #aeb8b0;
+  border-radius: 999px;
+  background: var(--cream);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.site-header > a:not(.brand):hover,
+.site-header > a:not(.brand):focus-visible {
+  background: #e9ede5;
+  border-color: #254332;
+  color: #254332;
+}
+.header-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 22px;
+  margin-left: auto;
+}
+.header-links a {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 2px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.header-links a:hover,
+.header-links a:focus-visible {
+  color: #254332;
+  border-bottom-color: #254332;
+}
+.header-links form {
+  margin: 0;
+  display: inline-flex;
+}
+.header-links button {
+  min-height: 38px;
+  padding: 7px 16px;
+  border: 1px solid #aeb8b0;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.header-links button:hover,
+.header-links button:focus-visible {
+  background: #e9ede5;
+  border-color: #254332;
 }
 .main-nav {
   display: flex;
@@ -668,7 +742,7 @@ footer {
 }
 @media (max-width: 850px) {
   .site-header {
-    padding: 0 7vw;
+    padding: 12px 7vw;
   }
   .menu-toggle {
     display: flex;

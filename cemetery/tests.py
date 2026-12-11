@@ -2,6 +2,7 @@ import json
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
@@ -154,7 +155,7 @@ class MapTests(TestCase):
 
     def test_map_navigation_follows_session(self):
         response = self.client.get("/mapa/")
-        self.assertContains(response, 'href="/logowanie/"')
+        self.assertContains(response, 'href="/logowanie/')
         self.assertNotContains(response, 'action="/wylogowanie/"')
         user = get_user_model().objects.create_user("mapa-test")
         self.client.force_login(user)
@@ -164,7 +165,6 @@ class MapTests(TestCase):
 
 
 def make_pesel(year, month, day):
-    """Generuje fikcyjny numer z poprawną sumą kontrolną."""
     offset = {18: 80, 19: 0, 20: 20}[year // 100]
     base = f"{year % 100:02}{month + offset:02}{day:02}1234"[:10]
     weights = (1, 3, 7, 9, 1, 3, 7, 9, 1, 3)
@@ -534,7 +534,6 @@ class ReservationTests(TestCase):
         page = self.client.get(response.url)
         self.assertContains(page, "Rezerwacja została anulowana")
         self.assertNotContains(page, "/anuluj/")
-        # Ponowne anulowanie tej samej rezerwacji jest odrzucane.
         again = self.client.post(f"/moje-rezerwacje/{reservation.pk}/anuluj/")
         self.assertEqual(again.status_code, 404)
 
@@ -570,3 +569,80 @@ class ReservationTests(TestCase):
         self.assertContains(response, '<dialog id="cancel-dialog"')
         self.assertContains(response, 'action="/wylogowanie/"')
         self.assertContains(Client().get("/rezerwacje/nowa/"), ">Zaloguj</a>")
+
+
+class RolesManagerAndAdminTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_places", floors=[0], verbosity=0)
+        User = get_user_model()
+        cls.manager_group = Group.objects.create(name="Zarządca")
+        cls.admin_group = Group.objects.create(name="Administrator")
+        cls.client_user = User.objects.create_user("klient_f09", password="x")
+        cls.manager_user = User.objects.create_user("zarzadca_f10", password="x")
+        cls.manager_user.groups.add(cls.manager_group)
+        cls.admin_user = User.objects.create_user("admin_f11", password="x")
+        cls.admin_user.groups.add(cls.admin_group)
+
+    def test_f09_blocks_client_and_anonymous_from_manager_and_admin_views(self):
+        anon = Client()
+        self.assertRedirects(
+            anon.get("/zarzadca/rezerwacje/"),
+            "/logowanie/?next=/zarzadca/rezerwacje/",
+            fetch_redirect_response=False,
+        )
+        self.assertRedirects(
+            anon.get("/administracja/uzytkownicy/"),
+            "/logowanie/?next=/administracja/uzytkownicy/",
+            fetch_redirect_response=False,
+        )
+
+        client = Client()
+        client.force_login(self.client_user)
+        self.assertEqual(client.get("/zarzadca/rezerwacje/").status_code, 403)
+        self.assertEqual(client.get("/administracja/uzytkownicy/").status_code, 403)
+
+    def test_f10_manager_can_mark_place_occupied_and_cancel_without_reopening_occupied(self):
+        place = Place.objects.filter(status="available").first()
+        reservation = Reservation.objects.create(
+            customer=self.client_user,
+            place=place,
+            package="place",
+            price=3200,
+            first_name="Jan",
+            last_name="Kowalski",
+            email="jan@example.com",
+            phone="500600700",
+            for_self=True,
+            beneficiary_first_name="Jan",
+            beneficiary_last_name="Kowalski",
+        )
+        place.status = "reserved"
+        place.save(update_fields=["status"])
+
+        mgr = Client()
+        mgr.force_login(self.manager_user)
+        resp = mgr.post(f"/zarzadca/miejsca/{place.pk}/zajete/")
+        self.assertRedirects(resp, "/zarzadca/rezerwacje/", fetch_redirect_response=False)
+        place.refresh_from_db()
+        self.assertEqual(place.status, "occupied")
+
+        mgr.post(f"/zarzadca/rezerwacje/{reservation.pk}/anuluj/")
+        place.refresh_from_db()
+        self.assertEqual(place.status, "occupied")
+
+    def test_f11_admin_manages_accounts_and_protects_last_active_admin(self):
+        adm = Client()
+        adm.force_login(self.admin_user)
+
+        resp = adm.post(
+            "/administracja/uzytkownicy/",
+            {"username": "nowy_zarzadca", "password": "secret", "role": "Zarządca"},
+        )
+        self.assertRedirects(resp, "/administracja/uzytkownicy/", fetch_redirect_response=False)
+        created = get_user_model().objects.get(username="nowy_zarzadca")
+        self.assertTrue(created.groups.filter(name="Zarządca").exists())
+
+        adm.post(f"/administracja/uzytkownicy/{self.admin_user.pk}/aktywnosc/")
+        self.admin_user.refresh_from_db()
+        self.assertTrue(self.admin_user.is_active)

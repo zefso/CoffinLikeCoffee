@@ -86,6 +86,25 @@
     });
     select.value = allowed.has(current) ? current : "";
   }
+  function syncBeneficiaryState(kind) {
+    if (!fields.for_self || !beneficiary) return;
+    fields.for_self.disabled = kind === "child";
+    if (fields.for_self.disabled) {
+      fields.for_self.checked = false;
+    }
+    const selfChecked = Boolean(fields.for_self.checked);
+    beneficiary.disabled = selfChecked;
+    beneficiary.hidden = selfChecked;
+    if (selfChecked) {
+      ["beneficiary_first_name", "beneficiary_last_name", "beneficiary_pesel"].forEach(
+        (name) => {
+          const err = document.getElementById(`error-${name}`);
+          if (err) err.textContent = "";
+          if (fields[name]) fields[name].removeAttribute("aria-invalid");
+        }
+      );
+    }
+  }
   function refreshChoices() {
     const c = choice();
     const available = places.filter((p) => p.status === "available");
@@ -157,21 +176,7 @@
     }
     c.row = fields.row.value;
     drawSeats(c, allSeats, open);
-    if (fields.for_self) {
-      fields.for_self.disabled = c.kind === "child";
-      if (fields.for_self.disabled) fields.for_self.checked = false;
-      beneficiary.disabled = fields.for_self.checked;
-      beneficiary.hidden = fields.for_self.checked;
-      if (fields.for_self.checked) {
-        ["beneficiary_first_name", "beneficiary_last_name", "beneficiary_pesel"].forEach(
-          (name) => {
-            const err = document.getElementById(`error-${name}`);
-            if (err) err.textContent = "";
-            if (fields[name]) fields[name].removeAttribute("aria-invalid");
-          }
-        );
-      }
-    }
+    syncBeneficiaryState(c.kind);
   }
   function seatLabel(p) {
     const reinforced = p.ground === "reinforced";
@@ -300,8 +305,9 @@
       ["Telefon", value("phone")],
       ["PESEL", masked(value("pesel"))],
     ];
-    if (fields.for_self.checked) rows.push(["Dla kogo", "Rezerwuję dla siebie"]);
-    else {
+    if (fields.for_self && fields.for_self.checked) {
+      rows.push(["Dla kogo", "Rezerwuję dla siebie"]);
+    } else {
       rows.push(
         [
           "Dla kogo",
@@ -403,16 +409,65 @@
     let other = "";
     Object.entries(errors).forEach(([name, text]) => {
       const target = document.getElementById(`error-${name}`);
-      if (target) {
+      if (target && fields[name]) {
         target.textContent = text;
         fields[name].setAttribute("aria-invalid", "true");
+      } else if (target) {
+        target.textContent = text;
       } else other = text;
     });
     return other;
   }
+  function validatePesel(raw) {
+    const cleaned = String(raw || "").trim();
+    if (!/^\d{11}$/.test(cleaned)) {
+      return "PESEL musi mieć 11 cyfr.";
+    }
+    const digits = cleaned.split("").map(Number);
+    let year = 1900 + digits[0] * 10 + digits[1];
+    let month = digits[2] * 10 + digits[3];
+    const day = digits[4] * 10 + digits[5];
+
+    if (month >= 81 && month <= 92) {
+      year = 1800 + digits[0] * 10 + digits[1];
+      month -= 80;
+    } else if (month >= 1 && month <= 12) {
+      year = 1900 + digits[0] * 10 + digits[1];
+    } else if (month >= 21 && month <= 32) {
+      year = 2000 + digits[0] * 10 + digits[1];
+      month -= 20;
+    } else if (month >= 41 && month <= 52) {
+      year = 2100 + digits[0] * 10 + digits[1];
+      month -= 40;
+    } else if (month >= 61 && month <= 72) {
+      year = 2200 + digits[0] * 10 + digits[1];
+      month -= 60;
+    } else {
+      return "Nieprawidłowa data urodzenia w numerze PESEL.";
+    }
+
+    const birthDate = new Date(year, month - 1, day);
+    if (
+      birthDate.getFullYear() !== year ||
+      birthDate.getMonth() !== month - 1 ||
+      birthDate.getDate() !== day
+    ) {
+      return "Nieprawidłowa data urodzenia w numerze PESEL.";
+    }
+
+    const weights = [1, 3, 7, 9, 1, 3, 7, 9, 1, 3];
+    const sum = weights.reduce((acc, weight, idx) => acc + weight * digits[idx], 0);
+    const checksum = (10 - (sum % 10)) % 10;
+    if (checksum !== digits[10]) {
+      return "Nieprawidłowa suma kontrolna numeru PESEL.";
+    }
+
+    return "";
+  }
   function browserErrors() {
     const errors = {};
     steps[3].querySelectorAll("input").forEach((input) => {
+      if (input.disabled || input.closest("fieldset[disabled]")) return;
       if (!input.willValidate || input.validity.valid) return;
       if (input.validity.valueMissing) errors[input.name] = "To pole jest wymagane.";
       else if (input.type === "email") errors[input.name] = "Podaj poprawny adres email.";
@@ -420,6 +475,19 @@
         errors[input.name] = "PESEL musi mieć 11 cyfr.";
       else errors[input.name] = "Sprawdź wartość tego pola.";
     });
+    if (fields.pesel && !fields.pesel.disabled && !errors.pesel) {
+      const peselErr = validatePesel(fields.pesel.value);
+      if (peselErr) errors.pesel = peselErr;
+    }
+    if (
+      fields.beneficiary_pesel &&
+      !fields.beneficiary_pesel.disabled &&
+      !beneficiary?.disabled &&
+      !errors.beneficiary_pesel
+    ) {
+      const benPeselErr = validatePesel(fields.beneficiary_pesel.value);
+      if (benPeselErr) errors.beneficiary_pesel = benPeselErr;
+    }
     return errors;
   }
   function payload() {
@@ -439,7 +507,7 @@
     ["first_name", "last_name", "email", "phone", "pesel"].forEach((name) => {
       data[name] = fields[name].value.trim();
     });
-    data.for_self = fields.for_self.checked;
+    data.for_self = Boolean(fields.for_self && fields.for_self.checked);
     if (!data.for_self) {
       ["beneficiary_first_name", "beneficiary_last_name", "beneficiary_pesel"].forEach(
         (name) => {
@@ -555,6 +623,12 @@
     }
   }
 
+  if (fields.for_self) {
+    fields.for_self.addEventListener("change", () => {
+      syncBeneficiaryState(fields.kind.value);
+      render();
+    });
+  }
   form.addEventListener("change", (event) => {
     if (event.target.matches("input, select")) {
       showMessage("");
@@ -583,7 +657,8 @@
       const errors = browserErrors();
       if (Object.keys(errors).length) {
         showFieldErrors(errors);
-        steps[3].querySelector("[aria-invalid]").focus();
+        const firstInvalid = steps[3].querySelector("[aria-invalid]");
+        if (firstInvalid) firstInvalid.focus();
         return;
       }
     }

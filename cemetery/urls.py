@@ -1,5 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+
 from . import map_views, reservation_views, views
 
 urlpatterns = [
@@ -19,6 +20,16 @@ urlpatterns = [
         name="my_reservations",
     ),
     path(
+        "moje-rezerwacje/<int:pk>/anuluj/",
+        reservation_views.reservation_cancel,
+        name="reservation_cancel",
+    ),
+    path(
+        "rezerwacje/<int:pk>/anuluj/",
+        reservation_views.reservation_cancel,
+        name="reservation_cancel_legacy",
+    ),
+    path(
         "logowanie/",
         auth_views.LoginView.as_view(
             template_name="cemetery/login.html",
@@ -33,8 +44,43 @@ urlpatterns = [
         name="logout",
     ),
     path(
-        "rezerwacje/<int:pk>/anuluj/",
-        reservation_views.reservation_cancel,
-        name="reservation_cancel",
+        "panel/rezerwacje/",
+        reservation_views.manager_reservations,
+        name="manager_reservations",
+    ),
+    path(
+        "panel/rezerwacje/nowa/",
+        reservation_views.manager_reservation_create,
+        name="manager_reservation_create",
+    ),
+    path(
+        "panel/rezerwacje/<int:pk>/edytuj/",
+        reservation_views.manager_reservation_edit,
+        name="manager_reservation_edit",
+    ),
+    path(
+        "panel/rezerwacje/<int:pk>/usun/",
+        reservation_views.manager_reservation_delete,
+        name="manager_reservation_delete",
+    ),
+    path(
+        "panel/miejsca/<int:pk>/zajete/",
+        reservation_views.place_mark_occupied,
+        name="place_mark_occupied",
+    ),
+    path(
+        "panel/uzytkownicy/",
+        views.admin_users,
+        name="admin_users",
+    ),
+    path(
+        "panel/uzytkownicy/<int:user_id>/rola/",
+        views.admin_change_role,
+        name="admin_change_role",
+    ),
+    path(
+        "panel/uzytkownicy/<int:user_id>/aktywnosc/",
+        views.admin_toggle_active,
+        name="admin_toggle_active",
     ),
 ]
