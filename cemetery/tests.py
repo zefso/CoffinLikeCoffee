@@ -576,8 +576,8 @@ class RolesManagerAndAdminTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_places", floors=[0], verbosity=0)
         User = get_user_model()
-        cls.manager_group = Group.objects.create(name="Zarządca")
-        cls.admin_group = Group.objects.create(name="Administrator")
+        cls.manager_group, _ = Group.objects.get_or_create(name="Zarządca")
+        cls.admin_group, _ = Group.objects.get_or_create(name="Administrator")
         cls.client_user = User.objects.create_user("klient_f09", password="x")
         cls.manager_user = User.objects.create_user("zarzadca_f10", password="x")
         cls.manager_user.groups.add(cls.manager_group)
@@ -587,22 +587,24 @@ class RolesManagerAndAdminTests(TestCase):
     def test_f09_blocks_client_and_anonymous_from_manager_and_admin_views(self):
         anon = Client()
         self.assertRedirects(
-            anon.get("/zarzadca/rezerwacje/"),
-            "/logowanie/?next=/zarzadca/rezerwacje/",
+            anon.get("/panel/rezerwacje/"),
+            "/logowanie/?next=/panel/rezerwacje/",
             fetch_redirect_response=False,
         )
         self.assertRedirects(
-            anon.get("/administracja/uzytkownicy/"),
-            "/logowanie/?next=/administracja/uzytkownicy/",
+            anon.get("/panel/uzytkownicy/"),
+            "/logowanie/?next=/panel/uzytkownicy/",
             fetch_redirect_response=False,
         )
 
         client = Client()
         client.force_login(self.client_user)
-        self.assertEqual(client.get("/zarzadca/rezerwacje/").status_code, 403)
-        self.assertEqual(client.get("/administracja/uzytkownicy/").status_code, 403)
+        self.assertEqual(client.get("/panel/rezerwacje/").status_code, 403)
+        self.assertEqual(client.get("/panel/uzytkownicy/").status_code, 403)
 
-    def test_f10_manager_can_mark_place_occupied_and_cancel_without_reopening_occupied(self):
+    def test_f10_manager_can_mark_place_occupied_and_cancel_without_reopening_occupied(
+        self,
+    ):
         place = Place.objects.filter(status="available").first()
         reservation = Reservation.objects.create(
             customer=self.client_user,
@@ -622,12 +624,19 @@ class RolesManagerAndAdminTests(TestCase):
 
         mgr = Client()
         mgr.force_login(self.manager_user)
-        resp = mgr.post(f"/zarzadca/miejsca/{place.pk}/zajete/")
-        self.assertRedirects(resp, "/zarzadca/rezerwacje/", fetch_redirect_response=False)
+        resp = mgr.post(f"/panel/miejsca/{place.pk}/zajete/")
+        self.assertRedirects(resp, "/panel/rezerwacje/", fetch_redirect_response=False)
         place.refresh_from_db()
         self.assertEqual(place.status, "occupied")
 
-        mgr.post(f"/zarzadca/rezerwacje/{reservation.pk}/anuluj/")
+        response = mgr.post(
+            f"/moje-rezerwacje/{reservation.pk}/anuluj/", {"from": "panel"}
+        )
+        self.assertRedirects(
+            response, "/panel/rezerwacje/", fetch_redirect_response=False
+        )
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, "cancelled")
         place.refresh_from_db()
         self.assertEqual(place.status, "occupied")
 
@@ -636,13 +645,13 @@ class RolesManagerAndAdminTests(TestCase):
         adm.force_login(self.admin_user)
 
         resp = adm.post(
-            "/administracja/uzytkownicy/",
+            "/panel/uzytkownicy/",
             {"username": "nowy_zarzadca", "password": "secret", "role": "Zarządca"},
         )
-        self.assertRedirects(resp, "/administracja/uzytkownicy/", fetch_redirect_response=False)
+        self.assertRedirects(resp, "/panel/uzytkownicy/", fetch_redirect_response=False)
         created = get_user_model().objects.get(username="nowy_zarzadca")
         self.assertTrue(created.groups.filter(name="Zarządca").exists())
 
-        adm.post(f"/administracja/uzytkownicy/{self.admin_user.pk}/aktywnosc/")
+        adm.post(f"/panel/uzytkownicy/{self.admin_user.pk}/aktywnosc/")
         self.admin_user.refresh_from_db()
         self.assertTrue(self.admin_user.is_active)

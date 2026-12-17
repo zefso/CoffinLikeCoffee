@@ -1,0 +1,13 @@
+{% if form.non_field_errors %}
+  <div class="panel-message panel-message--error" role="alert">{{ form.non_field_errors }}</div>
+{% endif %}
+<div class="form-grid">
+  {% for field in form %}
+    <div class="form-field">
+      {{ field.label_tag }}
+      {{ field }}
+      {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+      {% if field.errors %}<div id="{{ field.auto_id }}_error" class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+    </div>
+  {% endfor %}
+</div>

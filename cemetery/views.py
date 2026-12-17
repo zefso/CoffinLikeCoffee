@@ -10,9 +10,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Place
+from .panel_forms import AdminUserForm, ROLE_CHOICES
 from .permissions import admin_required, is_admin
-
-ROLE_CHOICES = ("Klient", "Zarządca", "Administrator")
 
 
 def home(request):
@@ -88,8 +87,13 @@ class ClientRegistrationForm(UserCreationForm):
 
 
 def register(request):
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = ""
     if request.user.is_authenticated:
-        return redirect("my_reservations")
+        return redirect(next_url or "my_reservations")
 
     if request.method == "POST":
         form = ClientRegistrationForm(request.POST)
@@ -99,18 +103,11 @@ def register(request):
             user.groups.add(client_group)
             login(request, user)
             messages.success(request, "Konto zostało utworzone.")
-            next_url = request.POST.get("next") or request.GET.get("next")
-            if next_url and url_has_allowed_host_and_scheme(
-                next_url,
-                allowed_hosts={request.get_host()},
-                require_https=request.is_secure(),
-            ):
-                return redirect(next_url)
-            return redirect("my_reservations")
+            return redirect(next_url or "my_reservations")
     else:
         form = ClientRegistrationForm()
 
-    return render(request, "cemetery/register.html", {"form": form})
+    return render(request, "cemetery/register.html", {"form": form, "next": next_url})
 
 
 def _ensure_role_groups():
@@ -156,32 +153,17 @@ def _active_admins_count():
 @require_http_methods(["GET", "POST"])
 def admin_users(request):
     groups = _ensure_role_groups()
+    form = AdminUserForm(request.POST if request.method == "POST" else None)
 
-    if request.method == "POST":
-        username = request.POST.get("username", "").strip()
-        email = request.POST.get("email", "").strip()
-        password = request.POST.get("password", "")
-        role = request.POST.get("role", "Klient").strip()
-        if role not in ROLE_CHOICES:
-            role = "Klient"
-
-        if not username or not password:
-            messages.error(request, "Login i hasło są wymagane.")
-        elif User.objects.filter(username=username).exists():
-            messages.error(request, "Użytkownik o podanym loginie już istnieje.")
-        else:
-            with transaction.atomic():
-                new_user = User.objects.create_user(
-                    username=username,
-                    email=email,
-                    password=password,
-                    is_active=True,
-                )
-                new_user.groups.set([groups[role]])
-            messages.success(
-                request, f"Utworzono konto użytkownika „{username}” z rolą {role}."
-            )
-            return redirect("admin_users")
+    if request.method == "POST" and form.is_valid():
+        role = form.cleaned_data["role"]
+        with transaction.atomic():
+            new_user = form.save()
+            new_user.groups.set([groups[role]])
+        messages.success(
+            request, f"Utworzono konto użytkownika „{new_user.username}” z rolą {role}."
+        )
+        return redirect("admin_users")
 
     raw_users = list(User.objects.prefetch_related("groups").order_by("username"))
     users_data = []
@@ -203,7 +185,9 @@ def admin_users(request):
         {
             "users_data": users_data,
             "role_choices": ROLE_CHOICES,
+            "form": form,
         },
+        status=400 if form.is_bound else 200,
     )
 
 

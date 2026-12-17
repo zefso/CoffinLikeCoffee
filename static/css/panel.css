@@ -75,7 +75,9 @@
   padding: 6px 2px;
   border-bottom: 2px solid transparent;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .panel-header .header-links a:hover,
@@ -101,7 +103,9 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .panel-header .header-links button:hover {
@@ -149,6 +153,7 @@
 }
 
 .panel-card {
+  min-width: 0;
   background: var(--paper, #fffdf9);
   border: 1px solid var(--line, #dfe2dc);
   border-radius: 18px;
@@ -417,6 +422,7 @@
 }
 
 .reservation-item__body {
+  min-width: 0;
   margin-top: 18px;
   padding: 24px 26px;
   border-top: 1px solid var(--line, #dfe2dc);
@@ -425,6 +431,34 @@
   display: grid;
   gap: 20px;
   font-size: 15px;
+}
+
+.panel-container .form-field {
+  min-width: 0;
+}
+
+.panel-container input,
+.panel-container select {
+  max-width: 100%;
+}
+
+.panel-container input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+
+.panel-container .field-error {
+  color: #933529;
+}
+
+.panel-container .errorlist {
+  padding-left: 18px;
+  margin: 4px 0;
+}
+
+.panel-container summary,
+.panel-container dd {
+  overflow-wrap: anywhere;
 }
 
 .reservation-item__body .form-stack {

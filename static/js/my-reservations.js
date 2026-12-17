@@ -7,8 +7,12 @@
       if (pending === form) return;
       event.preventDefault();
       pending = null;
+      const effect =
+        form.dataset.placeStatus === "occupied"
+          ? "Miejsce pozostanie zajęte."
+          : "Zarezerwowane miejsce wróci do puli wolnych.";
       document.getElementById("cancel-text").textContent =
-        `Miejsce ${form.dataset.cancel} wróci do puli wolnych. Tej operacji nie można cofnąć.`;
+        `Anulujesz rezerwację miejsca ${form.dataset.cancel}. ${effect} Tej operacji nie można cofnąć.`;
       dialog.returnTarget = form.querySelector("button");
       dialog.showModal();
       document.getElementById("cancel-keep").focus();

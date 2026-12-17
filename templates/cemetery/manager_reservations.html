@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{% static 'css/map.css' %}">
     <link rel="stylesheet" href="{% static 'css/reservation.css' %}">
     <link rel="stylesheet" href="{% static 'css/panel.css' %}">
+    <script defer src="{% static 'js/my-reservations.js' %}"></script>
   </head>
   <body class="panel-shell">
     <header class="panel-header">
@@ -32,7 +33,7 @@
       </div>
 
       {% if messages %}
-        <ul class="panel-messages">
+        <ul class="panel-messages" role="status">
           {% for message in messages %}
             <li class="panel-message{% if 'error' in message.tags %} panel-message--error{% elif 'warning' in message.tags %} panel-message--warning{% endif %}">
               {{ message }}
@@ -81,126 +82,12 @@
           </div>
         </form>
 
-        <details class="reservation-item">
+        <details class="reservation-item"{% if create_form.is_bound %} open{% endif %}>
           <summary>Dodaj rezerwację</summary>
           <div class="reservation-item__body">
             <form method="post" action="{% url 'manager_reservation_create' %}" class="form-stack">
               {% csrf_token %}
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="customer_id">Klient</label>
-                  <select id="customer_id" name="customer_id" required>
-                    {% for u in users %}
-                      <option value="{{ u.pk }}">{{ u.username }}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="level">Poziom</label>
-                  <select id="level" name="level">
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="package">Pakiet</label>
-                  <select id="package" name="package">
-                    <option value="basic">Podstawowy</option>
-                    <option value="sector">Sektor</option>
-                    <option value="row">Rząd</option>
-                    <option value="place">Wybrane miejsce</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="kind">Typ miejsca</label>
-                  <select id="kind" name="kind">
-                    <option value="adult">Dla dorosłych</option>
-                    <option value="child">Dla dzieci</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="capacity">Pojemność</label>
-                  <select id="capacity" name="capacity">
-                    <option value="single">Jednoosobowe</option>
-                    <option value="double">Dwuosobowe</option>
-                    <option value="family">Rodzinne</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="sector">Sektor</label>
-                  <input id="sector" type="text" name="sector">
-                </div>
-
-                <div class="form-field">
-                  <label for="row">Rząd</label>
-                  <input id="row" type="number" name="row" min="1">
-                </div>
-
-                <div class="form-field">
-                  <label for="place">Miejsce (ID)</label>
-                  <input id="place" type="number" name="place" min="1">
-                </div>
-              </div>
-
-              <label class="checkbox-row">
-                <input type="checkbox" name="reinforced">
-                <span>Grunt wzmocniony</span>
-              </label>
-
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="first_name">Imię</label>
-                  <input id="first_name" type="text" name="first_name" required>
-                </div>
-
-                <div class="form-field">
-                  <label for="last_name">Nazwisko</label>
-                  <input id="last_name" type="text" name="last_name" required>
-                </div>
-
-                <div class="form-field">
-                  <label for="email">E-mail</label>
-                  <input id="email" type="email" name="email" required>
-                </div>
-
-                <div class="form-field">
-                  <label for="phone">Telefon</label>
-                  <input id="phone" type="text" name="phone" required>
-                </div>
-
-                <div class="form-field">
-                  <label for="pesel">PESEL</label>
-                  <input id="pesel" type="text" name="pesel" required>
-                </div>
-              </div>
-
-              <label class="checkbox-row">
-                <input type="checkbox" name="for_self">
-                <span>Dla siebie</span>
-              </label>
-
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="beneficiary_first_name">Imię osoby pochowanej</label>
-                  <input id="beneficiary_first_name" type="text" name="beneficiary_first_name">
-                </div>
-
-                <div class="form-field">
-                  <label for="beneficiary_last_name">Nazwisko osoby pochowanej</label>
-                  <input id="beneficiary_last_name" type="text" name="beneficiary_last_name">
-                </div>
-
-                <div class="form-field">
-                  <label for="beneficiary_pesel">PESEL osoby pochowanej</label>
-                  <input id="beneficiary_pesel" type="text" name="beneficiary_pesel">
-                </div>
-              </div>
+              {% include "cemetery/_panel_form_fields.html" with form=create_form %}
 
               <div class="action-group">
                 <button type="submit" class="btn-primary">Utwórz rezerwację</button>
@@ -211,7 +98,7 @@
       </div>
 
       {% for reservation in reservations %}
-        <details class="reservation-tile reservation-card reservation-item">
+        <details class="reservation-tile reservation-card reservation-item"{% if reservation.pk == editing_id %} open{% endif %}>
           <summary class="reservation-tile-summary">
             <span>#{{ reservation.pk }} · {{ reservation.place.code }} · {{ reservation.get_status_display }} · {{ reservation.customer.username }}</span>
           </summary>
@@ -228,13 +115,13 @@
 
             <div class="action-group">
               {% if reservation.status == "active" %}
-                <form method="post" action="{% url 'reservation_cancel' reservation.pk %}" data-cancel="{{ reservation.place.code }}" class="role-form">
+                <form method="post" action="{% url 'reservation_cancel' reservation.pk %}" data-cancel="{{ reservation.place.code }}" data-place-status="{{ reservation.place.status }}" class="role-form">
                   {% csrf_token %}
                   <input type="hidden" name="from" value="panel">
                   <button class="btn-danger" type="submit">Anuluj</button>
                 </form>
               {% endif %}
-              {% if reservation.place.status == "reserved" %}
+              {% if reservation.status == "active" and reservation.place.status == "reserved" %}
                 <form method="post" action="{% url 'place_mark_occupied' reservation.place.pk %}" class="role-form">
                   {% csrf_token %}
                   <button class="btn-secondary" type="submit">Oznacz miejsce jako zajęte</button>
@@ -244,32 +131,7 @@
 
             <form method="post" action="{% url 'manager_reservation_edit' reservation.pk %}" class="form-stack">
               {% csrf_token %}
-              <div class="form-grid">
-                <div class="form-field">
-                  <label>Imię</label>
-                  <input type="text" name="first_name" value="{{ reservation.first_name }}" required>
-                </div>
-                <div class="form-field">
-                  <label>Nazwisko</label>
-                  <input type="text" name="last_name" value="{{ reservation.last_name }}" required>
-                </div>
-                <div class="form-field">
-                  <label>E-mail</label>
-                  <input type="email" name="email" value="{{ reservation.email }}" required>
-                </div>
-                <div class="form-field">
-                  <label>Telefon</label>
-                  <input type="text" name="phone" value="{{ reservation.phone }}" required>
-                </div>
-                <div class="form-field">
-                  <label>Imię osoby pochowanej</label>
-                  <input type="text" name="beneficiary_first_name" value="{{ reservation.beneficiary_first_name }}" required>
-                </div>
-                <div class="form-field">
-                  <label>Nazwisko osoby pochowanej</label>
-                  <input type="text" name="beneficiary_last_name" value="{{ reservation.beneficiary_last_name }}" required>
-                </div>
-              </div>
+              {% include "cemetery/_panel_form_fields.html" with form=reservation.edit_form %}
               <div class="action-group">
                 <button type="submit" class="btn-primary">Zapisz zmiany</button>
               </div>
@@ -284,6 +146,7 @@
       {% empty %}
         <p>Brak rezerwacji spełniających kryteria.</p>
       {% endfor %}
+      {% include "cemetery/_cancel_dialog.html" %}
     </main>
   </body>
 </html>

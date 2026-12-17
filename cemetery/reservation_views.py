@@ -2,10 +2,10 @@ import json
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, CharField, Q, Value, When
+from django.db.models.functions import Cast, Concat
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .forms import ReservationForm
 from .map_views import LEVELS
 from .models import Place, Reservation
+from .panel_forms import ManagerReservationForm, ReservationContactForm
 from .permissions import is_manager, manager_required
 from .reservations import (
     CAPACITY_FEES,
@@ -141,17 +142,63 @@ def reservation_cancel(request, pk):
 @manager_required
 @require_GET
 def manager_reservations(request):
+    return manager_reservations_response(request)
+
+
+def place_code_expression():
+    """Odpowiednik Place.code w SQL, także dla podziemia i numerów > 99."""
+
+    def padded(field):
+        value = Cast(field, CharField())
+        return Case(
+            When(**{f"{field}__lt": 10}, then=Concat(Value("0"), value)),
+            default=value,
+            output_field=CharField(),
+        )
+
+    prefix = Case(
+        When(place__floor=0, then=Value("")),
+        default=Concat(Value("P"), Cast("place__floor", CharField()), Value("/")),
+        output_field=CharField(),
+    )
+    return Concat(
+        prefix,
+        Cast("place__level", CharField()),
+        Value("-"),
+        "place__sector",
+        Value("-"),
+        padded("place__row"),
+        Value("-"),
+        padded("place__number"),
+        output_field=CharField(),
+    )
+
+
+def search_id(value):
+    # Nie przekazujemy do bazy dowolnie długich liczb wpisanych w wyszukiwarce.
+    if value.isascii() and value.isdigit() and len(value) <= 19:
+        number = int(value)
+        if 0 < number <= 2**63 - 1:
+            return number
+    return None
+
+
+def manager_reservations_response(
+    request, *, create_form=None, edit_form=None, editing_id=None, status_code=200
+):
     status = request.GET.get("status", "").strip()
     q = request.GET.get("q", "").strip()
     customer_q = request.GET.get("customer", "").strip()
 
-    reservations = Reservation.objects.select_related("place", "customer").order_by("-id")
+    reservations = Reservation.objects.select_related("place", "customer").order_by(
+        "-id"
+    )
     if status in Reservation.Status.values:
         reservations = reservations.filter(status=status)
 
     if q:
         res_query = (
-            Q(place__code__icontains=q)
+            Q(place_code__icontains=q)
             | Q(first_name__icontains=q)
             | Q(last_name__icontains=q)
             | Q(email__icontains=q)
@@ -163,10 +210,12 @@ def manager_reservations(request):
             | Q(customer__first_name__icontains=q)
             | Q(customer__last_name__icontains=q)
         )
-        cleaned_id = q.lstrip("#")
-        if cleaned_id.isdigit():
-            res_query |= Q(pk=int(cleaned_id))
-        reservations = reservations.filter(res_query)
+        reservation_id = search_id(q.lstrip("#"))
+        if reservation_id:
+            res_query |= Q(pk=reservation_id)
+        reservations = reservations.alias(place_code=place_code_expression()).filter(
+            res_query
+        )
 
     if customer_q:
         cust_query = (
@@ -175,10 +224,19 @@ def manager_reservations(request):
             | Q(customer__first_name__icontains=customer_q)
             | Q(customer__last_name__icontains=customer_q)
         )
-        if customer_q.isdigit():
-            cust_query |= Q(customer__pk=int(customer_q))
+        customer_id = search_id(customer_q)
+        if customer_id:
+            cust_query |= Q(customer__pk=customer_id)
         reservations = reservations.filter(cust_query)
 
+    for reservation in reservations:
+        reservation.edit_form = (
+            edit_form
+            if reservation.pk == editing_id
+            else ReservationContactForm(
+                instance=reservation, auto_id=f"reservation-{reservation.pk}-%s"
+            )
+        )
     return render(
         request,
         "cemetery/manager_reservations.html",
@@ -188,45 +246,29 @@ def manager_reservations(request):
             "statuses": Reservation.Status.choices,
             "q": q,
             "customer_q": customer_q,
-            "users": get_user_model().objects.filter(is_active=True).order_by("username"),
+            "create_form": (
+                create_form if create_form is not None else ManagerReservationForm()
+            ),
+            "editing_id": editing_id,
         },
+        status=status_code,
     )
 
 
 @manager_required
 @require_POST
 def manager_reservation_create(request):
-    customer_id = request.POST.get("customer_id")
-    customer = get_object_or_404(get_user_model(), pk=customer_id, is_active=True)
-    payload = {
-        "level": request.POST.get("level"),
-        "package": request.POST.get("package"),
-        "kind": request.POST.get("kind"),
-        "capacity": request.POST.get("capacity"),
-        "reinforced": request.POST.get("reinforced") == "on",
-        "sector": request.POST.get("sector", ""),
-        "row": request.POST.get("row") or None,
-        "place": request.POST.get("place") or None,
-        "first_name": request.POST.get("first_name", ""),
-        "last_name": request.POST.get("last_name", ""),
-        "email": request.POST.get("email", ""),
-        "phone": request.POST.get("phone", ""),
-        "pesel": request.POST.get("pesel", ""),
-        "for_self": request.POST.get("for_self") == "on",
-        "beneficiary_first_name": request.POST.get("beneficiary_first_name", ""),
-        "beneficiary_last_name": request.POST.get("beneficiary_last_name", ""),
-        "beneficiary_pesel": request.POST.get("beneficiary_pesel", ""),
-    }
-    form = ReservationForm(payload)
+    form = ManagerReservationForm(request.POST)
     if not form.is_valid():
-        for field, errs in form.errors.items():
-            messages.error(request, f"{field}: {errs[0]}")
-        return redirect("manager_reservations")
+        return manager_reservations_response(request, create_form=form, status_code=400)
+    data = form.cleaned_data.copy()
+    customer = data.pop("customer_id")
     try:
-        create_reservation(customer, **form.cleaned_data)
+        create_reservation(customer, **data)
         messages.success(request, "Dodano nową rezerwację.")
     except ReservationConflict as error:
-        messages.error(request, str(error))
+        form.add_error(None, str(error))
+        return manager_reservations_response(request, create_form=form, status_code=409)
     return redirect("manager_reservations")
 
 
@@ -237,44 +279,14 @@ def manager_reservation_edit(request, pk):
     reservation = get_object_or_404(
         Reservation.objects.select_for_update().select_related("place"), pk=pk
     )
-    first_name = request.POST.get("first_name", "").strip()
-    last_name = request.POST.get("last_name", "").strip()
-    email = request.POST.get("email", "").strip()
-    phone = request.POST.get("phone", "").strip()
-    beneficiary_first_name = request.POST.get("beneficiary_first_name", "").strip()
-    beneficiary_last_name = request.POST.get("beneficiary_last_name", "").strip()
-
-    if not all(
-        [
-            first_name,
-            last_name,
-            email,
-            phone,
-            beneficiary_first_name,
-            beneficiary_last_name,
-        ]
-    ):
-        messages.error(
-            request, "Wszystkie wymagane pola rezerwacji muszą być wypełnione."
-        )
-        return redirect("manager_reservations")
-
-    reservation.first_name = first_name
-    reservation.last_name = last_name
-    reservation.email = email
-    reservation.phone = phone
-    reservation.beneficiary_first_name = beneficiary_first_name
-    reservation.beneficiary_last_name = beneficiary_last_name
-    reservation.save(
-        update_fields=[
-            "first_name",
-            "last_name",
-            "email",
-            "phone",
-            "beneficiary_first_name",
-            "beneficiary_last_name",
-        ]
+    form = ReservationContactForm(
+        request.POST, instance=reservation, auto_id=f"reservation-{pk}-%s"
     )
+    if not form.is_valid():
+        return manager_reservations_response(
+            request, edit_form=form, editing_id=pk, status_code=400
+        )
+    form.save()
     messages.success(request, f"Zapisano zmiany w rezerwacji #{reservation.pk}.")
     return redirect("manager_reservations")
 
@@ -286,12 +298,7 @@ def manager_reservation_delete(request, pk):
     reservation = get_object_or_404(
         Reservation.objects.select_for_update().select_related("place"), pk=pk
     )
-    if (
-        reservation.status == Reservation.Status.ACTIVE
-        and reservation.place.status == Place.Status.RESERVED
-    ):
-        reservation.place.status = Place.Status.AVAILABLE
-        reservation.place.save(update_fields=["status"])
+    cancel_reservation(reservation)
     reservation.delete()
     messages.success(request, f"Usunięto rezerwację #{pk}.")
     return redirect("manager_reservations")
@@ -300,7 +307,13 @@ def manager_reservation_delete(request, pk):
 @manager_required
 @require_POST
 def place_mark_occupied(request, pk):
-    Place.objects.filter(pk=pk, status=Place.Status.RESERVED).update(
+    updated = Place.objects.filter(pk=pk, status=Place.Status.RESERVED).update(
         status=Place.Status.OCCUPIED
     )
+    if updated:
+        messages.success(request, "Oznaczono miejsce jako zajęte.")
+    else:
+        messages.warning(
+            request, "Można oznaczyć jako zajęte tylko zarezerwowane miejsce."
+        )
     return redirect("manager_reservations")

@@ -75,7 +75,7 @@ Mini-mapa SVG pokazuje powierzchnię z `/api/miejsca/?floor=0`, co zapobiega nak
 
 **Volodymyr:** panel powinien używać wspólnych `create_reservation` i `cancel_reservation`, identyfikować miejsce po ID i pokazywać piętro. Seedowane miejsca `reserved` nie mają rekordu rezerwacji.
 
-**Znane blokady poza F01–F04:** w obecnym F07 anulowanie ma niezgodną trasę w trzech testach, błędnie sprawdza właściciela zamiast `customer_id` i zapisuje `free` zamiast `available`. Wymaga poprawy przed odbiorem pełnej ścieżki obejmującej anulowanie. Panele F10/F11 nie są gotowe.
+**Aktualizacja 15.12.2026:** anulowanie i trasy są poprawione. Panele F10/F11 istnieją pod `/panel/rezerwacje/` i `/panel/uzytkownicy/`; używają wspólnej logiki rezerwacji i anulowania. [Aktualna checklista M2](m2-issue-11.md).
 
 ## Weryfikacja 25.11.2026
 
@@ -91,4 +91,4 @@ python manage.py makemigrations --check --dry-run
 
 W przeglądarce na kopii bazy: pięć pięter, menu i klawiatura, 2D/3D, kliknięcie Canvas przy DPR 2, stan po odświeżeniu i Wstecz/Dalej, przejście do formularza z tym samym podziemnym ID i powrót, pusty wynik i reset, błąd sieci i ponowienie, nowy sektor Z9/rząd 12/numer 16, ograniczenie animacji oraz mini-mapa powierzchni ze stabilnym tekstem pomocy podczas zoomu. Sprawdzono 1440 px i 375 px bez poziomego przewijania; brak błędów JavaScript. To emulacja rozmiaru ekranu, nie test na fizycznym telefonie. Porównanie kopii bazy przed i po migracji potwierdziło zachowanie 268 istniejących miejsc i 4 rezerwacji.
 
-Pełny zestaw testów nadal zgłasza trzy wcześniejsze błędy anulowania wymienione wyżej. Zakończenie F01–F04 nie oznacza odbioru wszystkich modułów projektu ani zamknięcia Issue #4.
+Powyższy opis dotyczy weryfikacji mapy z 25.11. Trzy ówczesne błędy anulowania usunięto; aktualne wyniki całego projektu opisano w checkliście M2 z 15.12. Gotowość lokalna nie oznacza zamknięcia zgłoszeń na GitHubie.

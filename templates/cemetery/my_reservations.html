@@ -123,7 +123,7 @@
                 <div class="reservation-actions">
                   <a href="{% url 'map' %}?miejsce={{ reservation.place_id }}">Zobacz na mapie</a>
                   {% if reservation.status == "active" %}
-                    <form method="post" action="{% url 'reservation_cancel' reservation.pk %}" data-cancel="{{ reservation.place.code }}">
+                    <form method="post" action="{% url 'reservation_cancel' reservation.pk %}" data-cancel="{{ reservation.place.code }}" data-place-status="{{ reservation.place.status }}">
                       {% csrf_token %}
                       <button class="quiet-button" type="submit">Anuluj rezerwację</button>
                     </form>
@@ -140,15 +140,7 @@
         </div>
       {% endif %}
 
-      <dialog id="cancel-dialog">
-        <h2>Anulować rezerwację?</h2>
-        <p>Czy na pewno chcesz anulować tę rezerwację?</p>
-        <div class="reservation-actions">
-          <button type="button" class="quiet-button" data-close>Nie</button>
-          <button type="button" class="button button-dark" data-confirm>Tak, anuluj</button>
-        </div>
-      </dialog>
+      {% include "cemetery/_cancel_dialog.html" %}
     </main>
   </body>
 </html>
-```[cite: 19]
