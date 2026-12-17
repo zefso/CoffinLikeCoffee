@@ -1,0 +1,152 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel zarządcy | Horyzont</title>
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    <link rel="stylesheet" href="{% static 'css/map.css' %}">
+    <link rel="stylesheet" href="{% static 'css/reservation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/panel.css' %}">
+    <script defer src="{% static 'js/my-reservations.js' %}"></script>
+  </head>
+  <body class="panel-shell">
+    <header class="panel-header">
+      <a class="panel-brand" href="{% url 'home' %}">
+        <span class="panel-brand__mark" aria-hidden="true">✦</span>
+        <span>
+          <strong>Horyzont</strong>
+          <small>miejsce pamięci</small>
+        </span>
+      </a>
+      <div class="header-links">
+        <a href="{% url 'map' %}">← Mapa miejsc</a>
+        {% include "cemetery/_header_links.html" %}
+      </div>
+    </header>
+
+    <main class="map-page reservation-page panel-container">
+      <div class="map-heading">
+        <p class="eyebrow">ZARZĄDCA</p>
+        <h1>Wszystkie <em>rezerwacje.</em></h1>
+      </div>
+
+      {% if messages %}
+        <ul class="panel-messages" role="status">
+          {% for message in messages %}
+            <li class="panel-message{% if 'error' in message.tags %} panel-message--error{% elif 'warning' in message.tags %} panel-message--warning{% endif %}">
+              {{ message }}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      <div class="panel-card">
+        <form method="get" class="filter-bar">
+          <div class="form-field">
+            <label for="q">Szukaj rezerwacji</label>
+            <input
+              id="q"
+              type="text"
+              name="q"
+              value="{{ q }}"
+              placeholder="ID, kod miejsca, osoba, kontakt…"
+            >
+          </div>
+
+          <div class="form-field">
+            <label for="customer">Klient</label>
+            <input
+              id="customer"
+              type="text"
+              name="customer"
+              value="{{ customer_q }}"
+              placeholder="Login, e-mail, imię lub nazwisko…"
+            >
+          </div>
+
+          <div class="form-field">
+            <label for="status">Status</label>
+            <select id="status" name="status" onchange="this.form.submit()">
+              <option value="">Wszystkie</option>
+              {% for value, label in statuses %}
+                <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="action-group">
+            <button type="submit" class="btn-primary">Szukaj</button>
+            <a href="{% url 'manager_reservations' %}" class="btn-secondary">Wyczyść</a>
+          </div>
+        </form>
+
+        <details class="reservation-item"{% if create_form.is_bound %} open{% endif %}>
+          <summary>Dodaj rezerwację</summary>
+          <div class="reservation-item__body">
+            <form method="post" action="{% url 'manager_reservation_create' %}" class="form-stack">
+              {% csrf_token %}
+              {% include "cemetery/_panel_form_fields.html" with form=create_form %}
+
+              <div class="action-group">
+                <button type="submit" class="btn-primary">Utwórz rezerwację</button>
+              </div>
+            </form>
+          </div>
+        </details>
+      </div>
+
+      {% for reservation in reservations %}
+        <details class="reservation-tile reservation-card reservation-item"{% if reservation.pk == editing_id %} open{% endif %}>
+          <summary class="reservation-tile-summary">
+            <span>#{{ reservation.pk }} · {{ reservation.place.code }} · {{ reservation.get_status_display }} · {{ reservation.customer.username }}</span>
+          </summary>
+
+          <div class="reservation-item__body">
+            <dl class="tile-details-list">
+              <div><dt>Klient</dt><dd>{{ reservation.customer.username }}{% if reservation.customer.email %} ({{ reservation.customer.email }}){% endif %}</dd></div>
+              <div><dt>Rezerwujący</dt><dd>{{ reservation.first_name }} {{ reservation.last_name }}</dd></div>
+              <div><dt>Kontakt</dt><dd>{{ reservation.email }} · {{ reservation.phone }}</dd></div>
+              <div><dt>Dla kogo</dt><dd>{{ reservation.beneficiary_first_name }} {{ reservation.beneficiary_last_name }}</dd></div>
+              <div><dt>Status miejsca</dt><dd>{{ reservation.place.get_status_display }}</dd></div>
+              <div><dt>Data</dt><dd>{{ reservation.created_at|date:"d.m.Y H:i" }}</dd></div>
+            </dl>
+
+            <div class="action-group">
+              {% if reservation.status == "active" %}
+                <form method="post" action="{% url 'reservation_cancel' reservation.pk %}" data-cancel="{{ reservation.place.code }}" data-place-status="{{ reservation.place.status }}" class="role-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="from" value="panel">
+                  <button class="btn-danger" type="submit">Anuluj</button>
+                </form>
+              {% endif %}
+              {% if reservation.status == "active" and reservation.place.status == "reserved" %}
+                <form method="post" action="{% url 'place_mark_occupied' reservation.place.pk %}" class="role-form">
+                  {% csrf_token %}
+                  <button class="btn-secondary" type="submit">Oznacz miejsce jako zajęte</button>
+                </form>
+              {% endif %}
+            </div>
+
+            <form method="post" action="{% url 'manager_reservation_edit' reservation.pk %}" class="form-stack">
+              {% csrf_token %}
+              {% include "cemetery/_panel_form_fields.html" with form=reservation.edit_form %}
+              <div class="action-group">
+                <button type="submit" class="btn-primary">Zapisz zmiany</button>
+              </div>
+            </form>
+
+            <form method="post" action="{% url 'manager_reservation_delete' reservation.pk %}" class="role-form" onsubmit="return confirm('Czy na pewno chcesz usunąć tę rezerwację?');">
+              {% csrf_token %}
+              <button type="submit" class="btn-danger">Usuń rezerwację</button>
+            </form>
+          </div>
+        </details>
+      {% empty %}
+        <p>Brak rezerwacji spełniających kryteria.</p>
+      {% endfor %}
+      {% include "cemetery/_cancel_dialog.html" %}
+    </main>
+  </body>
+</html>

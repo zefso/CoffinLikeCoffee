@@ -3,11 +3,15 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import Group, User
+from django.db import transaction
 from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Place
+from .panel_forms import AdminUserForm, ROLE_CHOICES
+from .permissions import admin_required, is_admin
 
 
 def home(request):
@@ -83,8 +87,13 @@ class ClientRegistrationForm(UserCreationForm):
 
 
 def register(request):
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = ""
     if request.user.is_authenticated:
-        return redirect("my_reservations")
+        return redirect(next_url or "my_reservations")
 
     if request.method == "POST":
         form = ClientRegistrationForm(request.POST)
@@ -94,15 +103,143 @@ def register(request):
             user.groups.add(client_group)
             login(request, user)
             messages.success(request, "Konto zostało utworzone.")
-            next_url = request.POST.get("next") or request.GET.get("next")
-            if next_url and url_has_allowed_host_and_scheme(
-                next_url,
-                allowed_hosts={request.get_host()},
-                require_https=request.is_secure(),
-            ):
-                return redirect(next_url)
-            return redirect("my_reservations")
+            return redirect(next_url or "my_reservations")
     else:
         form = ClientRegistrationForm()
 
-    return render(request, "cemetery/register.html", {"form": form})
+    return render(request, "cemetery/register.html", {"form": form, "next": next_url})
+
+
+def _ensure_role_groups():
+    client_group, _ = Group.objects.get_or_create(name="Klient")
+    manager_group, _ = Group.objects.get_or_create(name="Zarządca")
+    admin_group, _ = Group.objects.get_or_create(name="Administrator")
+    return {
+        "Klient": client_group,
+        "Zarządca": manager_group,
+        "Administrator": admin_group,
+    }
+
+
+def _primary_role(user):
+    names = set(user.groups.values_list("name", flat=True))
+    if user.is_superuser or "Administrator" in names:
+        return "Administrator"
+    if "Zarządca" in names:
+        return "Zarządca"
+    return "Klient"
+
+
+def _can_manage_target(actor, target):
+    if target.pk == actor.pk:
+        return False
+    if target.is_superuser or target.groups.filter(name="Administrator").exists():
+        return False
+    return True
+
+
+def _active_admins_count():
+    active_users = User.objects.filter(is_active=True)
+    admin_ids = set(
+        active_users.filter(groups__name="Administrator").values_list("pk", flat=True)
+    )
+    superuser_ids = set(
+        active_users.filter(is_superuser=True).values_list("pk", flat=True)
+    )
+    return len(admin_ids | superuser_ids)
+
+
+@admin_required
+@require_http_methods(["GET", "POST"])
+def admin_users(request):
+    groups = _ensure_role_groups()
+    form = AdminUserForm(request.POST if request.method == "POST" else None)
+
+    if request.method == "POST" and form.is_valid():
+        role = form.cleaned_data["role"]
+        with transaction.atomic():
+            new_user = form.save()
+            new_user.groups.set([groups[role]])
+        messages.success(
+            request, f"Utworzono konto użytkownika „{new_user.username}” z rolą {role}."
+        )
+        return redirect("admin_users")
+
+    raw_users = list(User.objects.prefetch_related("groups").order_by("username"))
+    users_data = []
+    for u in raw_users:
+        group_names = [g.name for g in u.groups.all()]
+        users_data.append(
+            {
+                "obj": u,
+                "group_names": group_names,
+                "current_role": _primary_role(u),
+                "is_admin_account": u.is_superuser or ("Administrator" in group_names),
+                "can_manage": _can_manage_target(request.user, u),
+            }
+        )
+
+    return render(
+        request,
+        "cemetery/admin_users.html",
+        {
+            "users_data": users_data,
+            "role_choices": ROLE_CHOICES,
+            "form": form,
+        },
+        status=400 if form.is_bound else 200,
+    )
+
+
+@admin_required
+@require_POST
+@transaction.atomic
+def admin_change_role(request, user_id):
+    groups = _ensure_role_groups()
+    target = get_object_or_404(User, pk=user_id)
+    new_role = request.POST.get("role", "").strip()
+
+    if new_role not in ROLE_CHOICES:
+        messages.error(request, "Wybrano nieprawidłową rolę.")
+        return redirect("admin_users")
+
+    if not _can_manage_target(request.user, target):
+        messages.error(
+            request,
+            "Nie można zmienić roli innego administratora ani własnego konta z tego panelu.",
+        )
+        return redirect("admin_users")
+
+    target.groups.remove(groups["Klient"], groups["Zarządca"], groups["Administrator"])
+    target.groups.add(groups[new_role])
+    messages.success(
+        request, f"Zmieniono rolę użytkownika „{target.username}” na {new_role}."
+    )
+    return redirect("admin_users")
+
+
+@admin_required
+@require_POST
+@transaction.atomic
+def admin_toggle_active(request, user_id):
+    target = get_object_or_404(User, pk=user_id)
+
+    if not _can_manage_target(request.user, target):
+        messages.error(
+            request,
+            "Nie można zmieniać statusu innego administratora ani własnego konta.",
+        )
+        return redirect("admin_users")
+
+    if target.is_active and is_admin(target) and _active_admins_count() <= 1:
+        messages.error(
+            request,
+            "Nie można dezaktywować ostatniego aktywnego administratora.",
+        )
+        return redirect("admin_users")
+
+    target.is_active = not target.is_active
+    target.save(update_fields=["is_active"])
+    state_label = "aktywowane" if target.is_active else "dezaktywowane"
+    messages.success(request, f"Konto „{target.username}” zostało {state_label}.")
+    return redirect("admin_users")

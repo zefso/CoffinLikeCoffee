@@ -1,9 +1,12 @@
 body.auth-page {
   margin: 0;
-  padding: 0;
+  padding: 24px;
+  box-sizing: border-box;
   background-color: var(--cream);
-  font-family: 'DM Sans', sans-serif;
+  font-family: "DM Sans", sans-serif;
   display: flex;
+  flex-direction: column;
+  gap: 20px;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
@@ -21,7 +24,7 @@ body.auth-page {
 }
 
 .auth-title {
-  font-family: 'Playfair Display', serif;
+  font-family: "Playfair Display", serif;
   font-size: 1.6rem;
   font-weight: 600;
   color: var(--ink);
@@ -57,7 +60,9 @@ body.auth-page {
   font-family: inherit;
   box-sizing: border-box;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .auth-form input:focus {
@@ -92,10 +97,7 @@ body.auth-page {
   margin-bottom: 16px;
 }
 .auth-back {
-  position: fixed;
-  top: 20px;
-  left: 24px;
-  z-index: 10;
+  width: min(420px, 100%);
   display: inline-flex;
   align-items: center;
   gap: 6px;

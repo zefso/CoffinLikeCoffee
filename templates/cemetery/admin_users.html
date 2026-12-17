@@ -1,0 +1,130 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel administratora — użytkownicy i role</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  <link rel="stylesheet" href="{% static 'css/panel.css' %}">
+</head>
+<body class="panel-shell">
+  <header class="panel-header">
+    <a class="panel-brand" href="{% url 'home' %}">
+      <span class="panel-brand__mark" aria-hidden="true">✦</span>
+      <span>
+        <strong>Horyzont</strong>
+        <small>Miejsce pamięci</small>
+      </span>
+    </a>
+    <div class="header-links">
+      {% include "cemetery/_header_links.html" %}
+    </div>
+  </header>
+
+  <main class="panel-container">
+    <div class="panel-top">
+      <div>
+        <h1 class="panel-title">Panel administratora</h1>
+        <p class="panel-subtitle">Zarządzanie kontami użytkowników, rolami oraz aktywnością w systemie Horyzont.</p>
+      </div>
+    </div>
+
+    {% if messages %}
+      <ul class="panel-messages" role="status">
+        {% for message in messages %}
+          <li class="panel-message{% if 'error' in message.tags %} panel-message--error{% elif 'warning' in message.tags %} panel-message--warning{% endif %}">
+            {{ message }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <div class="panel-grid-2">
+      <section class="panel-card" aria-labelledby="create-user-heading">
+        <h2 id="create-user-heading" class="panel-card__title">Utwórz konto</h2>
+        <form method="post" class="form-stack">
+          {% csrf_token %}
+
+          {% include "cemetery/_panel_form_fields.html" %}
+
+          <button type="submit" class="btn-primary">Utwórz konto</button>
+        </form>
+      </section>
+
+      <section class="panel-card" aria-labelledby="users-list-heading">
+        <h2 id="users-list-heading" class="panel-card__title">Lista kont</h2>
+        <div class="table-wrap">
+          <table class="panel-table">
+            <thead>
+              <tr>
+                <th>Login</th>
+                <th>E-mail</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Akcje</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in users_data %}
+                {% with u=item.obj %}
+                  <tr>
+                    <td><strong>{{ u.username }}</strong></td>
+                    <td>{{ u.email|default:"—" }}</td>
+                    <td>
+                      <div class="action-group">
+                        {% for g_name in item.group_names %}
+                          <span class="badge badge--role">{{ g_name }}</span>
+                        {% endfor %}
+                        {% if u.is_superuser %}
+                          <span class="badge badge--role">Superuser</span>
+                        {% endif %}
+                        {% if not item.group_names and not u.is_superuser %}
+                          <span class="badge badge--role">Brak</span>
+                        {% endif %}
+                      </div>
+                    </td>
+                    <td>
+                      {% if u.is_active %}
+                        <span class="badge badge--active">Aktywne</span>
+                      {% else %}
+                        <span class="badge badge--inactive">Nieaktywne</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if item.can_manage %}
+                        <div class="action-group">
+                          <form method="post" action="{% url 'admin_change_role' u.pk %}" class="role-form">
+                            {% csrf_token %}
+                            <select name="role" aria-label="Rola dla {{ u.username }}" class="role-select">
+                              {% for r in role_choices %}
+                                <option value="{{ r }}"{% if item.current_role == r %} selected{% endif %}>{{ r }}</option>
+                              {% endfor %}
+                            </select>
+                            <button type="submit" class="btn-secondary">Zapisz</button>
+                          </form>
+                          <form method="post" action="{% url 'admin_toggle_active' u.pk %}" class="role-form"{% if u.is_active %} onsubmit="return confirm('Czy na pewno chcesz dezaktywować to konto?');"{% endif %}>
+                            {% csrf_token %}
+                            <button type="submit" class="{% if u.is_active %}btn-danger{% else %}btn-secondary{% endif %}">
+                              {% if u.is_active %}Dezaktywuj{% else %}Aktywuj{% endif %}
+                            </button>
+                          </form>
+                        </div>
+                      {% else %}
+                        <span class="badge badge--role">Chronione konto administratora</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endwith %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

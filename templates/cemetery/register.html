@@ -9,12 +9,10 @@
 </head>
 <body class="auth-page">
 
-<div class="auth-back">
-    <a href="{% url 'home' %}">← Strona główna</a>
-</div>
+<a class="auth-back" href="{% url 'home' %}">← Strona główna</a>
 
-<div class="auth-card">
-    <h2 class="auth-title">Rejestracja</h2>
+<main class="auth-card">
+    <h1 class="auth-title">Rejestracja</h1>
 
     {% if form.errors %}
         <div class="auth-error">
@@ -32,7 +30,7 @@
 
     <form method="post" class="auth-form">
         {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.GET.next }}">
+        <input type="hidden" name="next" value="{{ next }}">
 
         <div class="form-group">
             <label for="id_first_name">Imię:</label>
@@ -68,9 +66,9 @@
     </form>
 
     <p class="auth-switch">
-        Masz już konto? <a href="{% url 'login' %}">Zaloguj się</a>
+        Masz już konto? <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Zaloguj się</a>
     </p>
-</div>
+</main>
 
 </body>
 </html>
