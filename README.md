@@ -4,7 +4,7 @@ Aplikacja dla klientów i pracowników cmentarza, która ma ułatwiać wybór mi
 
 ## O projekcie
 
-Horyzont to projekt systemu zarządzania wielopoziomowym cmentarzem. Klient będzie przeglądać mapę i rezerwować miejsce zgodnie z wybranym pakietem. Zarządca będzie obsługiwać rezerwacje i aktualizować dostępność, a administrator zarządzać kontami i uprawnieniami. Cechą projektu jest połączenie mapy sektorów, rzędów i miejsc z pakietami określającymi zakres wyboru. Trzy przestrzenie pokazane na stronie są przykładowymi danymi demonstracyjnymi; role użytkowników stanowią osobny podział uprawnień.
+Horyzont to projekt systemu zarządzania wielopoziomowym cmentarzem. Klient przegląda mapę i rezerwuje miejsce zgodnie z wybranym pakietem. Zarządca obsługuje rezerwacje i aktualizuje dostępność, a administrator zarządza kontami i uprawnieniami. Cechą projektu jest połączenie mapy sektorów, rzędów i miejsc z pakietami określającymi zakres wyboru. Trzy przestrzenie pokazane na stronie są przykładowymi danymi demonstracyjnymi; role użytkowników stanowią osobny podział uprawnień.
 
 ## Zespół i podział pracy
 
@@ -27,21 +27,21 @@ Każdy właściciel odpowiada również za walidację, obsługę błędów, test
 
 ## Stan projektu i etapy
 
-**Aktualizacja 25.11.2026 — Roman, F01–F04 (lokalnie):** mapa ma płaski plan 2D z góry i scenę 3D, piętra `0…−4` z rozwijanym okrągłym przełącznikiem, odrębne otoczenie każdego piętra oraz dynamiczne sektory, rzędy i położenie miejsc. Piętro (`floor`) jest niezależne od strefy cenowej (`level`). Statystyki strony głównej pochodzą z bazy, karty otwierają właściwą strefę, a nagłówek mapy uwzględnia sesję. Sprawdzono mapę przy 375 px oraz przekazanie podziemnego miejsca do kroku 3 rezerwacji. Wymagane: `python manage.py migrate` i `python manage.py seed_places`. Szczegóły: [kontrakt i weryfikacja mapy](docs/integracja-mapy.md).
+**Aktualizacja 15.12.2026 — poprawki do [issue #11](https://github.com/zefso/CoffinLikeCoffee/issues/11):** F01–F11 są zaimplementowane lokalnie. Panele dodane przez zespół zostały połączone z mapą i rezerwacjami. Poprawiono wyszukiwanie kodów miejsc, walidację formularzy paneli, okno potwierdzenia anulowania oraz zachowanie `next` przy logowaniu i rejestracji. Baza `db.sqlite3` pozostaje lokalna i nie jest już śledzona przez Git.
 
-**Pozostałe blokady integracji:** aktualny zestaw testów ma trzy wcześniejsze błędy związane z trasą anulowania. Obsługa anulowania wymaga również poprawy sprawdzania właściciela (`customer_id`) i statusu zwalnianego miejsca (`available`). To zadanie F07/F09; nie jest częścią zakończonej weryfikacji mapy. Panele F10/F11 pozostają do wdrożenia.
+| Zakres | Stan lokalny | Właściciel |
+|---|---|---|
+| F01–F04: główna, mapa 2D/3D, piętra 0…−4, filtry i szczegóły | Zaimplementowane; testy mapy i API | Roman |
+| F05–F07: pakiety, zapis i anulowanie własnych rezerwacji | Zaimplementowane; walidacja, konflikty i uprawnienia sprawdzone | Viktor |
+| F08–F09: logowanie, rejestracja i role | Zaimplementowane; nagłówki zgodne z rolą, bezpieczny powrót przez `next` | Volodymyr |
+| F10: `/panel/rezerwacje/` | Lista, filtry, wyszukiwanie, dodawanie, edycja, anulowanie, usuwanie i status zajętego miejsca | Volodymyr |
+| F11: `/panel/uzytkownicy/` | Tworzenie kont, zmiana ról i aktywności, ochrona kont administratorów | Volodymyr |
 
-**Aktualizacja 05.11.2026:**Zaimplementowano moduły F08 oraz F09: skonfigurowano uwierzytelnianie użytkowników (logowanie/wylogowanie) z wykorzystaniem widoków Django oraz dodano system ról i uprawnień (Klient, Zarządca, Administrator) wraz z dedykowanymi dekoratorami w pliku permissions.py do ochrony widoków oraz API.
+**Weryfikacja:** 63 testy Django i 3 testy Node. W przeglądarce sprawdzono wyszukiwanie, filtr statusu, oznaczanie miejsca jako zajęte, anulowanie klienta i zarządcy, dialog (w tym Escape i powrót fokusu), komunikaty oraz formularz administratora. Widoki klienta i paneli sprawdzono także przy 375 px na osobnej bazie testowej.
 
-**Aktualizacja 03.11.2026:** zaimplementowano `/mapa/` z widokiem 3D z boku, przełącznikiem 2D, obrotem i powiększeniem, filtry w URL, szczegóły miejsc, model `Place` i API JSON. [Kontrakt integracji i przygotowanie danych](docs/integracja-mapy.md). F02–F04 są zaimplementowane; końcowy odbiór UI i połączenie z formularzem rezerwacji pozostają do weryfikacji.
+**Odbiór na GitHubie:** przejrzyjcie poprawki w PR `dev` → `main` i uzupełnijcie zgłoszenia #4, #8 i #11 po odbiorze. Przed Demo Day pozostają testy z użytkownikami i wdrożenie. [Checklista M2 i dowody weryfikacji](docs/m2-issue-11.md).
 
-**Aktualizacja 04.11.2026:** zaimplementowano F05–F07: pięciokrokową rezerwację na `/rezerwacje/nowa/` (typ i pojemność, poziom, pakiet z planem miejsc, dane, potwierdzenie), cennik liczony na serwerze, zapis chroniony przed podwójną rezerwacją, walidację PESEL bez jego przechowywania oraz `/moje-rezerwacje/`. Link z mapy prowadzi do kroku 1. Pełna ścieżka klienta czeka na logowanie F08.
-
-**Aktualizacja 24.11.2026 (issue #4):** wejście z mapy od razu zaznacza pakiet „Wybrane miejsce” w kroku 3, krok 5 pokazuje dane osobowe (PESEL zamaskowany), błędy kroku 4 są pod polami, a `/moje-rezerwacje/` pozwala anulować rezerwację z potwierdzeniem i pokazać miejsce na mapie.
-
-**[Mapa stron i podział pracy](docs/mapa-stron.md)** — schemat nawigacji, status każdej strony i checklisty osobno dla Romana, Viktora oraz Volodymyra.
-
-Stan początkowy na 27.10.2026: działa strona główna, nawigacja kotwicowa i menu mobilne. Mapa jest makietą, a liczby miejsc są przykładowe. Brak modeli miejsc i rezerwacji, formularzy logowania, paneli ról oraz API. Konfiguracja auth i sessions jest przygotowana, ale nie oznacza gotowego logowania.
+**[Mapa stron i podział pracy](docs/mapa-stron.md)** — schemat nawigacji, adresy i checklisty Romana, Viktora oraz Volodymyra. [Kontrakt mapy i rezerwacji](docs/integracja-mapy.md).
 
 - **M1 — Podstawy:** interfejs, konta i role, model miejsc, mapa, filtry i szczegóły.
 - **M2 — Obsługa rezerwacji:** pakiety, rezerwacje klienta, panel zarządcy i zarządzanie kontami.
@@ -59,13 +59,13 @@ Opisy znajdują się w README zgodnie z wariantem dopuszczonym przez prowadzące
 | F02 | [Interaktywna mapa](#f02) | @zefso | M1 | 2D/3D i piętra gotowe lokalnie; weryfikacja 25.11 |
 | F03 | [Filtrowanie miejsc](#f03) | @zefso | M1 | Dynamiczne dane i URL; weryfikacja 25.11 |
 | F04 | [Szczegóły miejsca](#f04) | @zefso | M1 | Wybór i przejście do rezerwacji sprawdzone 25.11 |
-| F05 | [Pakiety rezerwacji](#f05) | @he4tegg | M2 | Poprawki z issue #4; pełna ścieżka z logowaniem sprawdzona 24.11.2026 |
-| F06 | [Rezerwowanie miejsca](#f06) | @he4tegg | M2 | Poprawki z issue #4; pełna ścieżka z logowaniem sprawdzona 24.11.2026 |
-| F07 | [Moje rezerwacje](#f07) | @he4tegg | M2 | Poprawki z issue #4; pełna ścieżka z logowaniem sprawdzona 24.11.2026 |
-| F08 | [Logowanie i wylogowanie](#f08) | @Petruk-Volodymyr | M1 | Widoki istnieją; logowanie obsługuje next |
-| F09 | [Role i uprawnienia](#f09) | @Petruk-Volodymyr | M1 | Grupy i dekoratory istnieją; integracja z panelami do zrobienia |
-| F10 | [Panel zarządcy](#f10) | @Petruk-Volodymyr | M2 | Do zrobienia |
-| F11 | [Zarządzanie kontami](#f11) | @Petruk-Volodymyr | M2 | Do zrobienia |
+| F05 | [Pakiety rezerwacji](#f05) | @he4tegg | M2 | Wybór z mapy, zakres pakietu i komunikat po utracie miejsca |
+| F06 | [Rezerwowanie miejsca](#f06) | @he4tegg | M2 | Walidacja pól, podsumowanie i zapis sprawdzone |
+| F07 | [Moje rezerwacje](#f07) | @he4tegg | M2 | Lista klienta, powrót na mapę i anulowanie z potwierdzeniem |
+| F08 | [Logowanie i wylogowanie](#f08) | @Petruk-Volodymyr | M1 | Sesja i powrót do kroku 4 rezerwacji |
+| F09 | [Role i uprawnienia](#f09) | @Petruk-Volodymyr | M1 | Menu zależne od roli i ochrona widoków |
+| F10 | [Panel zarządcy](#f10) | @Petruk-Volodymyr | M2 | Lista, filtry, zmiana statusu i formularze obsługi rezerwacji |
+| F11 | [Zarządzanie kontami](#f11) | @Petruk-Volodymyr | M2 | Tworzenie kont, zmiana ról i aktywności, ochrona administratorów |
 
 <a id="f01"></a>
 ### F01. Strona główna i nawigacja
@@ -178,7 +178,7 @@ Projekt obejmuje demonstracyjny wybór pakietu bez rzeczywistej płatności.
 
 **Najtrudniejsze:** ochrona danych innych klientów i czytelny pusty stan.
 
-**Gotowe, gdy:** lista pozostaje po odświeżeniu, klient widzi wyłącznie własne dane, a nowe konto otrzymuje komunikat o braku rezerwacji. Przycisk „Anuluj” otwiera okno potwierdzenia (`<dialog>` z fokusem), anulowanie to POST z CSRF tylko dla własnej aktywnej rezerwacji i zwalnia miejsce; link „Pokaż na mapie” prowadzi do `/mapa/?miejsce=<id>`.
+**Gotowe, gdy:** lista pozostaje po odświeżeniu, klient widzi wyłącznie własne dane, a nowe konto otrzymuje komunikat o braku rezerwacji. Przycisk „Anuluj” otwiera okno potwierdzenia (`<dialog>` z fokusem), anulowanie to POST z CSRF tylko dla własnej aktywnej rezerwacji i zwalnia zarezerwowane miejsce (zajęte pozostaje zajęte); link „Pokaż na mapie” prowadzi do `/mapa/?miejsce=<id>`.
 
 <a id="f08"></a>
 ### F08. Logowanie i wylogowanie
@@ -189,18 +189,18 @@ Projekt obejmuje demonstracyjny wybór pakietu bez rzeczywistej płatności.
 
 **Widok:** `/logowanie/` oraz akcja POST `/wylogowanie/`.
 
-**Dane:** Django auth, hasła haszowane przez Django i sesje serwerowe; konta tworzy administrator.
+**Dane:** Django auth, hasła haszowane przez Django i sesje serwerowe; klient może założyć konto przez `/rejestracja/`, a administrator tworzy konta w panelu.
 
 **Najtrudniejsze:** walidacja, utrzymanie sesji i przekierowanie do dozwolonego widoku.
 
-**Gotowe, gdy:** poprawne dane rozpoczynają sesję, błędne jej nie tworzą, a wylogowanie odbiera dostęp do chronionych stron.
+**Gotowe, gdy:** poprawne dane rozpoczynają sesję, a po logowaniu z formularza `?next=` przywraca krok 4 i wybór miejsca. Błędne dane wyświetlają komunikat nad polami logowania. Po wylogowaniu chronione strony wymagają ponownego logowania.
 
 <a id="f09"></a>
 ### F09. Role i uprawnienia
 
 **Właściciel:** Volodymyr Petruk (@Petruk-Volodymyr).
 
-**Co robi użytkownik:** korzysta z funkcji klienta, zarządcy lub administratora zgodnie z przypisaną rolą.
+**Co robi użytkownik:** jako gość widzi „Zaloguj” i „Zarejestruj się”. Klient widzi „Moje rezerwacje” i „Wyloguj się”. Zarządca ma dodatkowo „Panel zarządcy”, a administrator widzi oba panele, w tym „Panel administratora”.
 
 **Widok:** nawigacja i wszystkie chronione widoki oraz API.
 
@@ -217,7 +217,9 @@ Projekt obejmuje demonstracyjny wybór pakietu bez rzeczywistej płatności.
 
 **Co robi użytkownik:** zarządca przegląda, dodaje, edytuje i usuwa rezerwacje; na pełnej mapie sprawdza stan miejsc oraz oznacza miejsce jako zajęte.
 
-**Widok:** planowane `/zarzadca/rezerwacje/` i formularze dodawania oraz edycji.
+**Widok:** `/panel/rezerwacje/` z formularzami dodawania i edycji na tej samej stronie. Filtry obejmują status, klienta, dane kontaktowe i kod miejsca (także podziemnego).
+
+**Minimum M1/M2:** lista z filtrem statusu i możliwość oznaczenia zarezerwowanego miejsca jako zajętego. Dodawanie i edycja są rozszerzeniem tego zakresu.
 
 **Dane:** wspólne modele miejsc, klientów i rezerwacji; mapa korzysta z komponentu F02.
 
@@ -232,7 +234,7 @@ Projekt obejmuje demonstracyjny wybór pakietu bez rzeczywistej płatności.
 
 **Co robi użytkownik:** administrator tworzy konta, dezaktywuje je oraz nadaje i odbiera rolę zarządcy.
 
-**Widok:** planowane `/administracja/uzytkownicy/`.
+**Widok:** `/panel/uzytkownicy/`. Tabela pokazuje login, e-mail, role, aktywność i akcje. Rolę wybiera się z listy, a dezaktywacja wymaga potwierdzenia.
 
 **Dane:** użytkownicy, grupy i status aktywności w Django auth.
 
@@ -246,15 +248,16 @@ Projekt obejmuje demonstracyjny wybór pakietu bez rzeczywistej płatności.
 
 **Rezerwacje:** `/rezerwacje/nowa/`, `/moje-rezerwacje/` i `POST /api/rezerwacje/` działają. Kroki 1–3 są publiczne, a wybór klienta jest w URL, więc przetrwa logowanie; dane osobowe nie trafiają do URL. Walidacja jest w `cemetery/forms.py`, logika zapisu i cennik w `cemetery/reservations.py`, a przed podwójną rezerwacją chronią warunkowy `UPDATE` i częściowy unikalny indeks. `Reservation` przechowuje cenę z chwili rezerwacji; PESEL nie jest zapisywany.
 
-**Dostęp:** `/logowanie/`, `/rejestracja/` i POST `/wylogowanie/` istnieją. Widoki `/zarzadca/rezerwacje/` i `/administracja/uzytkownicy/` pozostają planem.
+**Dostęp:** `/logowanie/`, `/rejestracja/` i POST `/wylogowanie/` istnieją. Panel zarządcy jest pod `/panel/rezerwacje/`, a administratora pod `/panel/uzytkownicy/`. Grupy z migracji to Klient, Zarządca i Administrator; superuser ma dostęp do obu paneli. Panel chroni własne konto i wszystkie konta administratorów przed zmianą roli lub dezaktywacją. Pierwsze konto administratora utwórz poleceniem `python manage.py createsuperuser`.
 
-**Planowane dane i stan:** SQLite przechowuje miejsca, rezerwacje i konta; pakiety i cennik są stałymi w kodzie. Serwer jest źródłem prawdy dla dostępności i uprawnień. JS obsługuje mapę, formularz, ładowanie i błędy; `fetch` pobiera JSON oraz wysyła rezerwacje. Filtry są w URL, sesja w mechanizmie Django, a hasła i dane rezerwacji nie trafiają do localStorage. F02 i F06 wymagają wspólnego modelu miejsca; F06 oraz F10 używają tej samej logiki zapisu.
+**Dane i stan:** SQLite przechowuje miejsca, rezerwacje i konta; pakiety i cennik są stałymi w kodzie. Serwer jest źródłem prawdy dla dostępności i uprawnień. JS obsługuje mapę, formularz, ładowanie i błędy; `fetch` pobiera JSON oraz wysyła rezerwacje. Filtry są w URL, sesja w mechanizmie Django, a hasła i dane rezerwacji nie trafiają do localStorage. F02 i F06 wymagają wspólnego modelu miejsca; F06 oraz F10 używają tej samej logiki zapisu.
 
 ```text
 cemetery/                  modele, widoki, routing i testy
 cemetery/map_views.py      mapa i API miejsc
 cemetery/reservations.py   cennik, pakiety, zapis i anulowanie rezerwacji (wspólne z F10)
 cemetery/forms.py          walidacja rezerwacji i PESEL
+cemetery/panel_forms.py    formularze zarządcy i administratora
 cemetery/reservation_views.py  formularz, API rezerwacji i lista klienta
 cemetery_site/             ustawienia Django, główny routing i WSGI
 templates/cemetery/       szablony HTML
@@ -310,7 +313,7 @@ python manage.py runserver 8080
 
 Otwórz http://127.0.0.1:8080/.
 
-Po pobraniu zmian uruchom `python manage.py migrate` oraz `python manage.py seed_places`. Migracja 0004 przypisuje istniejące miejsca do piętra 0 bez zmiany ID i rezerwacji. Seeder dodaje brakujące miejsca na piętrach 0…−4 (łącznie 1340 w pustej bazie); zachowuje istniejące dane. Samą powierzchnię można uzupełnić przez `python manage.py seed_places --floors 0`. Testy: `python manage.py test`, geometria mapy: `node --test tests/map-layout.test.cjs`. Zapis rezerwacji wymaga zalogowania.
+Po pobraniu zmian uruchom `python manage.py migrate` oraz `python manage.py seed_places`. Migracja 0004 przypisuje istniejące miejsca do piętra 0 bez zmiany ID i rezerwacji. Seeder dodaje brakujące miejsca na piętrach 0…−4 (łącznie 1340 w pustej bazie); zachowuje istniejące dane. Samą powierzchnię można uzupełnić przez `python manage.py seed_places --floors 0`. Testy: `python manage.py test`, geometria mapy: `node --test tests/`. Zapis rezerwacji wymaga zalogowania.
 
 ### Zmienne środowiskowe
 
@@ -322,9 +325,21 @@ Po pobraniu zmian uruchom `python manage.py migrate` oraz `python manage.py seed
 
 Ustawienia czytają zmienne procesu; plik `.env` nie jest automatycznie ładowany. Nie commitujemy sekretów, środowiska wirtualnego, bazy ani plików `__pycache__`.
 
+## Scenariusz odbioru rezerwacji (issue #4)
+
+1. Jako gość otwórz `/mapa/`, ustaw filtry i wybierz wolne miejsce. Z jego szczegółów przejdź do rezerwacji. Formularz ma otworzyć krok 3 z zaznaczonym pakietem „Wybrane miejsce” i kodem miejsca w podsumowaniu.
+2. Sprawdź link „Mapa miejsc”. Ma przywrócić filtry i wybrane miejsce. Po ponownym wejściu do rezerwacji zmień pakiet na „Podstawowy”. Formularz powinien usunąć wybór konkretnego miejsca i pokazać komunikat z jego kodem. Przywróć pakiet „Wybrane miejsce” i wybierz miejsce na planie.
+3. Przejdź do kroku 4 i zaloguj się przyciskiem „Zaloguj się, aby kontynuować”. Formularz ma przywrócić krok 4 i ten sam wybór. Naciśnij „Dalej” przy pustych polach i sprawdź komunikaty pod polami. Uzupełnij dane testowe i sprawdź w kroku 5 kontakt, dane osoby, dla której jest miejsce, oraz zamaskowany PESEL.
+4. Potwierdź i sprawdź nowy wpis w „Moich rezerwacjach”. „Zobacz na mapie” powinno otworzyć to samo miejsce. Na liście anuluj rezerwację, potwierdź w oknie i sprawdź, czy status zmienił się na „Anulowana”, a miejsce jest ponownie wolne.
+5. Powtórz przegląd przy szerokości 375 px. Sprawdź, czy filtry mapy i plan miejsc w kroku 3 mieszczą się na ekranie, a komunikat w formularzu jest przy przyciskach.
+
+Sprawdzenie techniczne 17.12.2026 na osobnej bazie demonstracyjnej objęło powrót z logowania, podsumowanie, zapis i anulowanie. Przy 375 px mapa i krok 3 mieściły się na ekranie. Po zmianie pakietu komunikat zawierał kod miejsca, a jego identyfikator znikał z adresu formularza.
+
+Wynik przeglądu zespołu zapiszcie w [issue #4](https://github.com/zefso/CoffinLikeCoffee/issues/4). Dołączcie link do wersji sprawdzanej na GitHubie i zaznaczcie wykonane punkty.
+
 ## Komunikacja i plan kolejnych zajęć
 
-Pytania, problemy, blokady i ustalenia zapisujemy w [GitHub Issues](https://github.com/zefso/CoffinLikeCoffee/issues). Punktem odniesienia są [uwagi prowadzącego #1](https://github.com/zefso/CoffinLikeCoffee/issues/1). Opisy funkcji powyżej są pełnym planem; jeśli przeniesiemy je do Issues, każda funkcja otrzyma osobne zgłoszenie, jednego assignee, milestone M1/M2 oraz etykietę `funkcja`.
+Pytania, problemy, blokady i ustalenia zapisujemy w [GitHub Issues](https://github.com/zefso/CoffinLikeCoffee/issues). Aktualnym punktem odniesienia są [uwagi prowadzącego #11](https://github.com/zefso/CoffinLikeCoffee/issues/11). Opisy funkcji powyżej są pełnym planem; jeśli przeniesiemy je do Issues, każda funkcja otrzyma osobne zgłoszenie, jednego assignee, milestone M1/M2 oraz etykietę `funkcja`.
 
 Każda osoba commituje własną pracę regularnie, z identyfikatorem funkcji i polskim opisem, np. `F03: dodaj filtrowanie miejsc według pojemności` (po utworzeniu Issue także z jego numerem).
 

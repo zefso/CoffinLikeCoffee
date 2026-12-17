@@ -168,7 +168,7 @@
     );
     if (
       picked &&
-      (!fits(picked, c) || (c.package === "place" && picked.sector !== c.sector))
+      (c.package !== "place" || !fits(picked, c) || picked.sector !== c.sector)
     ) {
       fields.place.value = "";
       c.place = "";
@@ -329,14 +329,14 @@
       if (c[name]) query.set(name, c[name]);
     });
     if (c.reinforced) query.set("reinforced", "1");
-    if (c.place) query.set("miejsce", c.place);
+    if (c.package === "place" && c.place) query.set("miejsce", c.place);
     if (step > 1) query.set("step", step);
-    if (mapState.size) query.set("mapa", mapState.toString());
+    const samePlace =
+      c.package === "place" && c.place && c.place === mapState.get("miejsce");
+    if (samePlace) query.set("mapa", mapState.toString());
     const url = location.pathname + (query.size ? "?" + query : "");
     history[push ? "pushState" : "replaceState"]({}, "", url);
     // Zachowujemy cały widok wejściowy, dopóki klient nie zmieni miejsca/pakietu.
-    const samePlace =
-      c.package === "place" && c.place && c.place === mapState.get("miejsce");
     const mapQuery = samePlace ? new URLSearchParams(mapState) : new URLSearchParams();
     if (!samePlace) {
       ["level", "sector", "kind", "capacity"].forEach((name) => {
@@ -563,6 +563,7 @@
     places = (await response.json()).places;
   }
   function restore() {
+    showMessage("");
     const query = new URLSearchParams(location.search);
     const incomingMap = new URLSearchParams(query.get("mapa") || "");
     mapState = new URLSearchParams();
@@ -584,6 +585,8 @@
       setRadio(name, query.get(name) || "")
     );
     fields.reinforced.checked = query.get("reinforced") === "1";
+    fields.sector.value = "";
+    fields.row.value = "";
     fields.place.value = query.get("miejsce") || "";
     const picked = seat();
     const fromMap = picked && !query.has("kind");
