@@ -53,6 +53,8 @@ Daty M1–M3 zostaną ustalone w Issues zgodnie z harmonogramem zajęć. Wymagan
 
 Opisy znajdują się w README zgodnie z wariantem dopuszczonym przez prowadzącego. Identyfikatory F01–F11 są identyfikatorami planu, nie numerami GitHub Issues.
 
+[Zgłoszenia F01–F11](https://github.com/zefso/CoffinLikeCoffee/issues?q=is%3Aissue+label%3Afunkcja) zawierają właścicieli, kryteria odbioru i priorytety MoSCoW. F01–F08 i F10 mają priorytet MUST, a F09 i F11 mają SHOULD.
+
 | ID | Funkcja i opis | Właściciel | Etap | Stan |
 |---|---|---|---|---|
 | F01 | [Strona główna i nawigacja](#f01) | @zefso | M1 | Gotowe lokalnie; weryfikacja 25.11 |
@@ -336,6 +338,11 @@ Ustawienia czytają zmienne procesu; plik `.env` nie jest automatycznie ładowan
 Sprawdzenie techniczne 17.12.2026 na osobnej bazie demonstracyjnej objęło powrót z logowania, podsumowanie, zapis i anulowanie. Przy 375 px mapa i krok 3 mieściły się na ekranie. Po zmianie pakietu komunikat zawierał kod miejsca, a jego identyfikator znikał z adresu formularza.
 
 Wynik przeglądu zespołu zapiszcie w [issue #4](https://github.com/zefso/CoffinLikeCoffee/issues/4). Dołączcie link do wersji sprawdzanej na GitHubie i zaznaczcie wykonane punkty.
+
+## Materiały do odbioru M2
+
+- [Lean Canvas Horyzont](docs/lean-canvas.md) przedstawia segmenty, propozycję wartości i założenia do sprawdzenia podczas pilotażu.
+- [Scenariusz i protokół testu użyteczności](docs/test-uzytecznosci.md) obejmuje osobne zadania klienta i zarządcy. Po sesjach wyniki należy dopisać w [zgłoszeniu #8](https://github.com/zefso/CoffinLikeCoffee/issues/8).
 
 ## Komunikacja i plan kolejnych zajęć
 
